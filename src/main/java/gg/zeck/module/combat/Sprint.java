@@ -1,0 +1,55 @@
+package gg.zeck.module.combat;
+
+import gg.zeck.Zeck;
+import gg.zeck.event.EventHandler;
+import gg.zeck.event.impl.EventPreEntityUpdate;
+import gg.zeck.module.Category;
+import gg.zeck.module.Mod;
+import gg.zeck.module.blatant.Scaffold;
+import gg.zeck.module.control.SharedModuleControlClaims;
+import gg.zeck.value.BooleanValue;
+import gg.zeck.wrapper.impl.KeyBinding;
+import gg.zeck.wrapper.impl.Minecraft;
+import gg.zeck.wrapper.impl.PotionRegistry;
+
+public class Sprint
+extends Mod {
+    private final BooleanValue cancelInvis = BooleanValue.create(this, "Cancel Invis", false, "Does not sprint when you are invisible.\nUseful to prevent sprint particles.");
+    private Scaffold scaffold;
+    private static final long MODULE_ID = -2755412642150416500L;
+
+    @Override
+    public void onDisable() {
+        KeyBinding.setKeyBindState(Minecraft.gameSettings().r(), false);
+    }
+
+
+    @EventHandler
+    public void onPreEntityUpdate(EventPreEntityUpdate event) {
+        if (this.scaffold == null) {
+            this.scaffold = Zeck.INSTANCE.getModManager().getMod(Scaffold.class);
+        }
+        if (!Minecraft.currentScreen().isNull()) {
+            return;
+        }
+        if (SharedModuleControlClaims.movementInput.isLocked()) {
+            return;
+        }
+        if (this.cancelInvis.getEffectiveValue() && Minecraft.thePlayer().i(PotionRegistry.R)
+                && !Minecraft.thePlayer().C$src$Lgg_zeck_wrapper_impl_ModelPlayer_$19uhx86().H()) {
+            return;
+        }
+        KeyBinding sprintKey = Minecraft.gameSettings().r();
+        boolean shouldStartSprinting = !this.scaffold.isActivelyScaffolding()
+                && !Minecraft.thePlayer().B$src$Z$f90iek() && !Minecraft.thePlayer().r();
+        if (!sprintKey.isKeyDown() && shouldStartSprinting) {
+            KeyBinding.setKeyBindState(sprintKey, true);
+        }
+    }
+
+    public Sprint() {
+        super("Sprint", (int)MODULE_ID, Category.COMBAT, "Sets your sprinting to true.");
+        this.addValue(this.cancelInvis);
+    }
+}
+

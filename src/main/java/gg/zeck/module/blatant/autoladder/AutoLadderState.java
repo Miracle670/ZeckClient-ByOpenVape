@@ -1,0 +1,12 @@
+package gg.zeck.module.blatant.autoladder;
+
+public enum AutoLadderState {
+    IDLE,
+    FALLING,
+    SEARCHING_BLOCK,
+    PLACING_BLOCK,
+    PLACING_LADDER,
+    CENTERING,
+    FAIL,
+    SAFE
+}

@@ -1,0 +1,246 @@
+package gg.zeck.friend.ping;
+
+import gg.zeck.Zeck;
+import gg.zeck.event.EventHandler;
+import gg.zeck.event.EventListener;
+import gg.zeck.event.EventPriority;
+import gg.zeck.event.impl.EventRender2D;
+import gg.zeck.event.impl.EventRender3D;
+import gg.zeck.friend.OnlineFriend;
+import gg.zeck.friend.OnlineFriendActivityState;
+import gg.zeck.friend.ping.EntityPingMarker;
+import gg.zeck.friend.ping.OnlineFriendPingMarker;
+import gg.zeck.friend.ping.PingMarker;
+import gg.zeck.mapping.MappedClasses;
+import gg.zeck.notification.NotificationType;
+import gg.zeck.protocol.ZeusConnectionManager;
+import gg.zeck.protocol.packet.PingResponsePacket;
+import gg.zeck.utils.RayTraceUtil;
+import gg.zeck.utils.render.OpenGlBackendHolder;
+import gg.zeck.utils.render.RenderUtils;
+import gg.zeck.wrapper.impl.EntityLivingBase;
+import gg.zeck.wrapper.impl.EntityPlayer;
+import gg.zeck.wrapper.impl.EntityPlayerSP;
+import gg.zeck.wrapper.impl.GlStateManager;
+import gg.zeck.wrapper.impl.Minecraft;
+import gg.zeck.wrapper.impl.RayTraceResult;
+import gg.zeck.wrapper.impl.WorldClient;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.jetbrains.annotations.Nullable;
+import org.lwjgl.opengl.GL11;
+
+public class PingManager
+implements EventListener {
+    private long cooldownEndNanos = -1L;
+    private final List<PingMarker> markers = new CopyOnWriteArrayList<PingMarker>();
+    private int queuedPingRequests = 0;
+    private int remainingPingAllowance = (int)OBFUSCATION_SEED;
+    private static final long OBFUSCATION_SEED;
+    public static PingManager INSTANCE;
+    private static final String RATE_LIMIT_MESSAGE;
+    private PingMarker pendingMarker;
+
+    @Nullable
+    public PingMarker getMarker(OnlineFriend onlineFriend) {
+        try {
+            return this.getMarkerByUserId(onlineFriend.getUser().getId());
+        }
+        catch (Exception exception) {
+            Zeck.logThrowable(exception);
+            return null;
+        }
+    }
+
+    private void lambda$pickPing$1(PingMarker pingMarker, PingResponsePacket pingResponsePacket) {
+        this.remainingPingAllowance = pingResponsePacket.getRemainingPingAllowance();
+        this.cooldownEndNanos = System.nanoTime() + pingResponsePacket.getCooldownEndNanos();
+        if (pingResponsePacket.isRequestAccepted()) {
+            this.pendingMarker = pingMarker;
+        } else {
+            this.removeMarker(pingMarker);
+            this.pendingMarker = null;
+            this.showRateLimitNotification();
+        }
+    }
+
+
+    public void removeMarker(PingMarker pingMarker) {
+        this.markers.remove(pingMarker);
+    }
+
+    private void lambda$pickPing$0(boolean nearPreviousPosition, PingMarker previousMarker, PingMarker candidateMarker, double[] previousPosition, PingResponsePacket pingResponsePacket) {
+        this.remainingPingAllowance = pingResponsePacket.getRemainingPingAllowance();
+        this.cooldownEndNanos = System.nanoTime() + pingResponsePacket.getCooldownEndNanos();
+        if (pingResponsePacket.isRequestAccepted()) {
+            if (nearPreviousPosition) {
+                previousMarker.retrigger();
+            } else {
+                this.removeMarker(previousMarker);
+                this.pendingMarker = candidateMarker;
+                this.addMarker(candidateMarker);
+            }
+        } else {
+            previousMarker.setWorldPosition(previousPosition);
+            this.showRateLimitNotification();
+        }
+    }
+
+    private void showRateLimitNotification() {
+        Zeck.INSTANCE.getNotificationManager().show(RATE_LIMIT_MESSAGE, "", NotificationType.FRIENDS_GENERAL, 2000L);
+    }
+
+    private List<PingMarker> getMarkersInReverseOrder() {
+        ArrayList<PingMarker> reversedMarkers = new ArrayList<PingMarker>(this.markers);
+        Collections.reverse(reversedMarkers);
+        return reversedMarkers;
+    }
+
+    public void addMarker(PingMarker pingMarker) {
+        PingMarker pingMarker2 = this.getMarker(pingMarker.getFriend());
+        if (pingMarker2 != null) {
+            this.markers.remove(pingMarker2);
+        }
+        this.markers.add(pingMarker);
+    }
+
+    public void clear() {
+        this.markers.clear();
+    }
+
+    @EventHandler(priority=EventPriority.LOW)
+    public void onRender3DPickPing(EventRender3D eventRender3D) {
+        if (this.pendingMarker != null && this.pendingMarker.isExpired()) {
+            this.pendingMarker = null;
+        }
+        if (this.cooldownEndNanos != -1L && System.nanoTime() > this.cooldownEndNanos) {
+            ++this.remainingPingAllowance;
+            this.cooldownEndNanos = -1L;
+        }
+        if (this.queuedPingRequests < 1) {
+            return;
+        }
+        double[] position;
+        OnlineFriendPingMarker candidateMarker;
+        EntityLivingBase targetedEntity = RayTraceUtil.l((EntityLivingBase)Minecraft.thePlayer(), 1000.0, 1000.0);
+        if (targetedEntity != null) {
+            Long ownerUserId = null;
+            if (targetedEntity.isInstance(MappedClasses.Yl)) {
+                EntityPlayer entityPlayer = new EntityPlayer(targetedEntity);
+                OnlineFriendActivityState activityState = Zeck.INSTANCE.getOnlineManager().getActivityManager().getActivityStateByMinecraftUsername(entityPlayer.getName());
+                if (activityState != null) {
+                    ownerUserId = activityState.getFriend().getUser().getId();
+                }
+            }
+            candidateMarker = new EntityPingMarker(Zeck.INSTANCE.getOnlineManager().getLocalFriend(), ownerUserId, targetedEntity);
+            position = candidateMarker.getWorldPosition();
+        } else {
+            RayTraceResult rayTraceResult = Minecraft.thePlayer().W(1000.0, 1.0f);
+            position = new double[]{rayTraceResult.getHitVec().getX(), rayTraceResult.getHitVec().getY(), rayTraceResult.getHitVec().getZ()};
+            candidateMarker = new OnlineFriendPingMarker(Zeck.INSTANCE.getOnlineManager().getLocalFriend(), position);
+        }
+        PingMarker previousMarker = this.pendingMarker;
+        if (previousMarker != null) {
+            if (previousMarker.getClass().equals(candidateMarker.getClass())) {
+                boolean nearPreviousPosition = previousMarker.isNear(position);
+                double[] previousPosition = previousMarker.getWorldPosition();
+                previousMarker.setWorldPosition(position);
+                ZeusConnectionManager.T().u().o(candidateMarker.toTargetData(), response -> this.lambda$pickPing$0(nearPreviousPosition, previousMarker, candidateMarker, previousPosition, response));
+            } else {
+                this.pendingMarker = null;
+                this.removeMarker(candidateMarker);
+            }
+        }
+        if (this.pendingMarker == null) {
+            this.pendingMarker = candidateMarker;
+            this.addMarker(candidateMarker);
+            ZeusConnectionManager.T().u().o(candidateMarker.toTargetData(), response -> this.lambda$pickPing$1(candidateMarker, response));
+        }
+        --this.queuedPingRequests;
+    }
+
+    @EventHandler
+    public void onRender2D(EventRender2D eventRender2D) {
+        if (this.markers.isEmpty()) {
+            return;
+        }
+        OpenGlBackendHolder.backend.pushMatrix();
+        GlStateManager.enableAlpha();
+        boolean blendEnabled = GL11.glIsEnabled((int)3042);
+        RenderUtils.g();
+        for (PingMarker pingMarker : this.getMarkersInReverseOrder()) {
+            if (pingMarker.getClippedScreenPosition() == null) continue;
+            pingMarker.renderScreenMarker();
+        }
+        RenderUtils.f();
+        if (blendEnabled) {
+            GlStateManager.enableBlend();
+        } else {
+            GlStateManager.disableBlend();
+        }
+        OpenGlBackendHolder.backend.popMatrix();
+    }
+
+    @EventHandler
+    public void onRender3D(EventRender3D eventRender3D) {
+        if (this.markers.isEmpty()) {
+            return;
+        }
+        EntityPlayerSP entityPlayerSP = Minecraft.thePlayer();
+        if (entityPlayerSP.isNull()) {
+            return;
+        }
+        WorldClient worldClient = Minecraft.theWorld();
+        if (worldClient.isNull()) {
+            return;
+        }
+        for (PingMarker pingMarker : this.getMarkersInReverseOrder()) {
+            if (!pingMarker.isTriggered()) {
+                pingMarker.trigger();
+            }
+            if (pingMarker.isExpired()) {
+                this.markers.remove(pingMarker);
+                continue;
+            }
+            pingMarker.update(worldClient);
+            pingMarker.updateScreenPosition();
+            pingMarker.render3D();
+        }
+    }
+
+    public void onEnable() {
+        if (Zeck.INSTANCE.getOnlineManager().isOffline()) {
+            return;
+        }
+        if (Minecraft.currentScreen().isNotNull()) {
+            return;
+        }
+        if (this.remainingPingAllowance == 0) {
+            this.showRateLimitNotification();
+            return;
+        }
+        ++this.queuedPingRequests;
+    }
+
+    static {
+        RATE_LIMIT_MESSAGE = "Too many pings!";
+        OBFUSCATION_SEED = 6217503732679049226L;
+        INSTANCE = new PingManager();
+    }
+
+    @Nullable
+    public PingMarker getMarkerByUserId(long userId) {
+        try {
+            for (PingMarker pingMarker : this.markers) {
+                if (pingMarker.getFriend().getUser().getId() != userId) continue;
+                return pingMarker;
+            }
+        }
+        catch (Exception exception) {
+            Zeck.logThrowable(exception);
+        }
+        return null;
+    }
+}

@@ -281,7 +281,12 @@ GUI 黑底均正常。下列问题仍然存在，根因是 **1.20.1 的映射与
 
 ## 构建原生层
 
-### 方式一：MinGW（无需 MSVC / CMake）
+### 方式一：MinGW（实验性，未经完整验证）
+
+> **不用于发布。** 这条路径能产出 `injector.exe` 与 `ZeckNative.dll`，但从未在真实注入中跑通过：
+> `native/compat/msvc_secure.h` 的 34 处安全 CRT 替代实现只按 MSVC 文档对齐，
+> `native_bridge.c` 的 VEH + setjmp 异常保护分支也未验证；GUI 加载器完全未纳入。
+> 正式构建请用方式二或方式三。
 
 在 Git Bash 中：
 
@@ -368,6 +373,7 @@ DLL 把 Java 载荷作为 `RCDATA` 嵌入，不需要单独放置。原生桥接
 
 ## 上游与致谢
 
+- **上游仓库**：[`RSSeeker/Vape-v4`](https://github.com/RSSeeker/Vape-v4)
 - Java 层与原生桥接层的原始代码来自公开的 Vape 4.21 恢复工程，本仓库在此基础上做品牌化重构、
   文档重写与 MinGW 构建支持
 - 加载器界面方案（无边框窗口、透明外缘、圆角面板、自绘 −/× 按钮、可拖动标题区）参考了

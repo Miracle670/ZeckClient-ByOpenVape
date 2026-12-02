@@ -2,6 +2,8 @@ package gg.zeck.notification;
 
 import func.skidline.RectData;
 import gg.zeck.Zeck;
+import gg.zeck.ui.font.FontManager;
+import gg.zeck.ui.font.SmoothFontRenderer;
 import gg.zeck.ui.theme.ThemeColors;
 import gg.zeck.utils.render.BlurRegionRenderer;
 import gg.zeck.utils.render.GuiRenderPrimitives;
@@ -114,8 +116,16 @@ extends AbstractNotification {
             ImageRenderer.drawResWithShadow(iconColor, (float)renderX - 2.0f, (float)renderY,
                     LARGE_ALERT_ICON, 0.65f, false);
         }
-        Zeck.INSTANCE.getFontManager().W(0.9, true).d(this.getTitle(), renderX + 23.0,
-                renderY + 8.0, this.getType().equals((Object)NotificationType.ALERT)
+        // 标题在中文环境下是「加载完成」这类宽字形文本，Proxima Bold 没有这些字形，
+        // 会画成方框。含宽字形时切到 Noto（子集字体，覆盖中文语言包用到的全部汉字），
+        // 纯英文标题仍用原来的 Proxima Bold，视觉不变。
+        FontManager fontManager = Zeck.INSTANCE.getFontManager();
+        String title = this.getTitle();
+        SmoothFontRenderer titleFont = FontManager.needsWideFont(title)
+                ? fontManager.noto(0.9)
+                : fontManager.W(0.9, true);
+        titleFont.d(title, renderX + 23.0, renderY + 8.0,
+                this.getType().equals((Object)NotificationType.ALERT)
                         ? new Color(this.getType().getColor()) : ThemeColors.J.A);
         this.getContent().render(renderX + 23.0, renderY + 21.0);
         double remainingProgress = this.getRemainingProgress();

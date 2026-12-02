@@ -23,6 +23,10 @@ on:
         required: false
         type: boolean
         default: false
+      author_note:
+        description: '（可选）写入 Release 页面的「作者提醒」。多段请用 | 分隔'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -118,24 +122,58 @@ jobs:
           if (-not (Test-Path $exe)) { throw "缺少注入器 $exe" }
           if (-not (Test-Path (Join-Path $dir 'ZeckNative.dll'))) { throw '缺少 ZeckNative.dll' }
 
+      - name: 生成发布说明
+        id: notes
+        shell: pwsh
+        env:
+          # 用环境变量传递，避免输入里的引号/换行破坏 PowerShell 字符串
+          AUTHOR_NOTE: ${{ inputs.author_note }}
+        run: |
+          $version = '${{ steps.meta.outputs.version }}'
+          $exe     = '${{ steps.meta.outputs.exe }}'
+          $lines = @(
+            "**Zeck $version** — Windows x64 注入包",
+            "",
+            "| 文件 | 说明 |",
+            "| --- | --- |",
+            "| ``$exe`` | GUI 加载器，内嵌 DLL / 图标 / 全部资源，单文件可运行 |",
+            "| ``ZeckNative.dll`` | 原生注入库。放在 exe 同目录时优先使用它，否则自动解压内嵌副本 |",
+            "| ``*-injection.jar`` | Java 载荷，单独取用或调试时下载 |",
+            "",
+            "用法：双击打开 GUI，选择 Minecraft 进程注入；或命令行 ``$exe -nogui [pid]``。",
+            "",
+            "> 本资产由 GitHub Actions 构建，**未做代码签名**（CI 无证书）。",
+            "> 仅限单机与私人服务器使用，公开服务器使用违反其规则。"
+          )
+
+          $note = "$env:AUTHOR_NOTE".Trim()
+          if ($note) {
+            # 输入框是单行的，多段用 | 分隔；每段渲染成 Markdown 引用块
+            $paragraphs = $note -split '\|' |
+              ForEach-Object { $_.Trim() } |
+              Where-Object { $_ -ne '' }
+            if ($paragraphs.Count -gt 0) {
+              $lines += ""
+              $lines += "---"
+              $lines += ""
+              $lines += "### 作者提醒"
+              $lines += ""
+              foreach ($p in $paragraphs) { $lines += "> $p" }
+            }
+          }
+
+          $path = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          ($lines -join "`n") | Out-File -FilePath $path -Encoding utf8NoBOM -NoNewline
+          "path=$path" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8NoBOM
+          Write-Host "---- release notes ----"
+          Get-Content $path | Write-Host
+
       - name: 发布到 Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: Zeck ${{ steps.meta.outputs.tag }}
-          body: |
-            **Zeck ${{ steps.meta.outputs.version }}** — Windows x64 注入包
-
-            | 文件 | 说明 |
-            | --- | --- |
-            | `${{ steps.meta.outputs.exe }}` | GUI 加载器，内嵌 DLL / 图标 / 全部资源，单文件可运行 |
-            | `ZeckNative.dll` | 原生注入库。放在 exe 同目录时优先使用它，否则自动解压内嵌副本 |
-            | `*-injection.jar` | Java 载荷，单独取用或调试时下载 |
-
-            用法：双击打开 GUI，选择 Minecraft 进程注入；或命令行 `${{ steps.meta.outputs.exe }} -nogui [pid]`。
-
-            > 本资产由 GitHub Actions 构建，**未做代码签名**（CI 无证书）。
-            > 仅限单机与私人服务器使用，公开服务器使用违反其规则。
+          body_path: ${{ steps.notes.outputs.path }}
           files: |
             build/injection/${{ steps.meta.outputs.exe }}
             build/injection/ZeckNative.dll

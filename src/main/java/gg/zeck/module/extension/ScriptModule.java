@@ -6,6 +6,7 @@ import gg.zeck.event.impl.EventChat;
 import gg.zeck.event.impl.EventKeyPress;
 import gg.zeck.event.impl.EventPacketReceive;
 import gg.zeck.event.impl.EventPacketSend;
+import gg.zeck.event.impl.EventPostTick;
 import gg.zeck.event.impl.EventPreAttack;
 import gg.zeck.event.impl.EventPreMove;
 import gg.zeck.event.impl.EventPrePlayerTick;
@@ -178,6 +179,17 @@ implements ScriptSettingHost {
         if (this.isEnabled()) {
             this.runtime.tickScheduler();
             this.runtime.invoke("onTick");
+        }
+    }
+
+    /**
+     * tick 结束后触发（此时位移与旋转包已发出），脚本可在这里发起攻击，
+     * 避免「攻击包早于位移包」被服务器判成包序错误。
+     */
+    @EventHandler
+    public void onPostTick(EventPostTick event) {
+        if (this.isEnabled()) {
+            this.runtime.invoke("onPostTick");
         }
     }
 

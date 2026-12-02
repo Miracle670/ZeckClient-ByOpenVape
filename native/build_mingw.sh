@@ -2,6 +2,13 @@
 # ---------------------------------------------------------------------------
 # MinGW-w64 构建脚本 —— 替代原工程的 CMake + MSVC
 #
+# 【实验性 / EXPERIMENTAL】
+# 本脚本从未完整验证过：它能产出 injector.exe 与 ZeckNative.dll，但
+#   - compat/msvc_secure.h 的 34 处安全 CRT 替代实现只按 MSVC 文档对齐，未跑通
+#   - native_bridge.c 的 VEH + setjmp 异常保护分支未在真实注入中验证
+#   - GUI 加载器（loader_gui，GDI+ + C++17）完全未纳入，只出 DLL 和控制台注入器
+# 发布构建请走 CMake + MSVC（gradlew prepareInjectionBundle），那是唯一受支持的路径。
+#
 # 用法（在 Git Bash 里）：
 #   export ZECK_JAVA_HOME="D:/伍志豪/zulu8.96.0.19-ca-jdk8.0.502-win_x64"
 #   bash native/build_mingw.sh            # 编 injector.exe + ZeckNative.dll

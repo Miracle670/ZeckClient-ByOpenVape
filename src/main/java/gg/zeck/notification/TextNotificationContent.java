@@ -2,6 +2,7 @@ package gg.zeck.notification;
 
 import gg.zeck.ui.click.component.GuiComponent;
 import gg.zeck.ui.click.component.gui.WrappedTextComponent;
+import gg.zeck.ui.font.FontManager;
 import gg.zeck.ui.theme.ThemeColors;
 
 public class TextNotificationContent
@@ -51,7 +52,9 @@ implements NotificationContent {
     }
 
     public void setText(String text) {
-        this.textComponent.setText(NotificationText.localize(text));
+        String localized = NotificationText.localize(text);
+        this.textComponent.setText(localized);
+        this.textComponent.setForceNoto(FontManager.needsWideFont(localized));
     }
 
     public NotificationType getType() {
@@ -59,9 +62,13 @@ implements NotificationContent {
     }
 
     public TextNotificationContent(String text, NotificationType type, boolean emphasized) {
-        this.textComponent = new WrappedTextComponent(NotificationText.localize(text), 0.9, ThemeColors.J.Z, false);
+        String localized = NotificationText.localize(text);
+        this.textComponent = new WrappedTextComponent(localized, 0.9, ThemeColors.J.Z, false);
         this.textComponent.setWrapWidth(100.0);
         this.textComponent.setCentered(true);
+        // 中文等宽字形在 Proxima / Poppins 里没有字形，会渲染成方框；
+        // 含这类字符时整段切到 Noto（子集字体，覆盖中文语言包的全部汉字）。
+        this.textComponent.setForceNoto(FontManager.needsWideFont(localized));
         this.type = type;
         this.emphasized = emphasized;
     }

@@ -18,6 +18,33 @@ extends SimpleTextLabelComponent {
     private List<String> wrappedLines;
     private double measuredHeight = 0.0;
     private boolean centered = false;
+    private boolean forceNoto = false;
+
+    /**
+     * 强制用 Noto 渲染。
+     *
+     * <p>默认字体（Proxima / Poppins）只有拉丁字形，含中文时会被画成方框。
+     * 通知正文在中文环境下就是这种情况，所以由调用方按文本内容打开这个开关。
+     * 打开后 {@link #renderWrappedLines()} 与 {@link #getWrappedLines()} 用同一
+     * 套字体，保证换行宽度与实际绘制一致。
+     */
+    public void setForceNoto(boolean forceNoto) {
+        if (this.forceNoto != forceNoto) {
+            this.forceNoto = forceNoto;
+            this.wrappedLines = null;
+            this.measuredWidth = 0.0;
+            this.measuredHeight = 0.0;
+        }
+    }
+
+    private SmoothFontRenderer resolveFontRenderer() {
+        if (this.forceNoto) {
+            return Zeck.INSTANCE.getFontManager().noto(this.fontScale);
+        }
+        return this.bold
+                ? Zeck.INSTANCE.getFontManager().W(this.fontScale, false)
+                : Zeck.INSTANCE.getFontManager().E(this.fontScale, false);
+    }
 
     @Override
     public void setBold(boolean bold) {
@@ -29,7 +56,7 @@ extends SimpleTextLabelComponent {
     }
 
     private void renderWrappedLines() {
-        SmoothFontRenderer fontRenderer = this.bold ? Zeck.INSTANCE.getFontManager().W(this.fontScale, false) : Zeck.INSTANCE.getFontManager().E(this.fontScale, false);
+        SmoothFontRenderer fontRenderer = this.resolveFontRenderer();
         double currentY = this.n();
         for (String line : this.getWrappedLines()) {
             if (this.centered) {
@@ -47,7 +74,7 @@ extends SimpleTextLabelComponent {
 
     public List<String> getWrappedLines() {
         if (this.wrappedLines == null) {
-            SmoothFontRenderer fontRenderer = this.bold ? Zeck.INSTANCE.getFontManager().W(this.fontScale, false) : Zeck.INSTANCE.getFontManager().E(this.fontScale, false);
+            SmoothFontRenderer fontRenderer = this.resolveFontRenderer();
             // Translate the WHOLE text before wrapping. wrapLines() splits on
             // spaces and the font renderer's s() matches whole strings, so a
             // post-wrap lookup would miss (e.g. "Server rejected block

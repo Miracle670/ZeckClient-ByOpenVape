@@ -83,6 +83,42 @@ public class FontManager {
         return this.D(n, true);
     }
 
+    /**
+     * 文本是否含拉丁字符集之外的宽字形（CJK、全角标点、假名等）。
+     *
+     * <p>内置的 Proxima / Poppins 只打包了拉丁字形，遇到这类字符会渲染成
+     * {@code .notdef} 方框——注入完成的通知在中文环境下正是这个表现：标题
+     * 走 {@link #W} 取到 Proxima Bold，而 "加载完成" 不在它的字形表里。
+     *
+     * <p>阈值取 U+2E80（CJK 部首补充），它之前是拉丁扩展、希腊、西里尔、
+     * 希伯来、阿拉伯等，Proxima 覆盖不到但也不会用于中文界面，判为宽字形
+     * 只是让它换到 Noto，不会误伤纯英文文案。
+     */
+    public static boolean needsWideFont(String text) {
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); ++i) {
+            if (text.charAt(i) >= '\u2e80') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 按逻辑字号取 Noto 渲染器，字号换算与 {@link #W} / {@link #E} 保持一致。
+     *
+     * <p>Noto 是工程内的子集字体（{@code resources/noto.ttf}，约 3996 个字形），
+     * 覆盖 chinese.properties 用到的全部汉字，用来给宽字形兜底。
+     */
+    public SmoothFontRenderer noto(double d) {
+        int n = (int)(16.0 * d);
+        double d2 = Zeck.INSTANCE.getClientSettings().getGuiScaleFactor();
+        n = (int)((double)n * d2);
+        return this.o(n);
+    }
+
     public SmoothFontRenderer Y(double d) {
         return this.E(d, true);
     }

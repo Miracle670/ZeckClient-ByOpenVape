@@ -296,7 +296,13 @@ Java artifacts land in `build/libs/`. To generate IntelliJ IDEA project files:
 
 ## Building the native layer
 
-### Option 1: MinGW (no MSVC or CMake needed)
+### Option 1: MinGW (experimental, not fully validated)
+
+> **Not for release builds.** This path produces `injector.exe` and `ZeckNative.dll`, but has never
+> been validated against a real injection: the 34 safe-CRT replacements in
+> `native/compat/msvc_secure.h` are only aligned to MSVC's documented semantics, and the VEH +
+> setjmp exception guard in `native_bridge.c` is untested. The GUI loader is not covered at all.
+> Use option 2 or 3 for anything you intend to ship.
 
 In Git Bash:
 
@@ -388,6 +394,7 @@ Logs are written to `.zeckclient\log\zeck-native-<pid>-<timestamp>.log`.
 
 ## Upstream and credits
 
+- **Upstream repository**: [`RSSeeker/Vape-v4`](https://github.com/RSSeeker/Vape-v4)
 - The Java layer and native bridge originate from a public Vape 4.21 recovery project; this
   repository adds rebranding, rewritten documentation and a MinGW build path
 - The loader UI scheme (borderless window, transparent edge, rounded panels, custom −/× buttons,

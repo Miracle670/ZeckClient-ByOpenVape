@@ -59,9 +59,43 @@
   `french.properties.txt` 两行——`§` 颜色控制符被错误写成替换字符，会导致对应
   tooltip 的颜色标记失效
 
+### 通知字体修复
+
+注入完成的通知在中文环境下显示为方框。原因是标题走 `FontManager.W()` 取到 Proxima Bold，
+正文走 Proxima 常规，两者都只打包了拉丁字形；而 `"Loaded"` 经 `NotificationText.localize`
+翻成"加载完成"后没有任何字形可用。ClickGUI 不受影响是因为那里的中文走的是另一条路径。
+
+- `FontManager` 新增 `needsWideFont(String)` 与 `noto(double)`：前者按 U+2E80 判定是否含
+  宽字形，后者复用同一套字号换算返回 Noto 渲染器（子集字体，3996 个字形，覆盖中文语言包全部汉字）
+- `Notification` 标题按文本内容在 Proxima Bold / Noto 之间切换，纯英文外观不变
+- `WrappedTextComponent` 新增 `setForceNoto(boolean)`，换行测量与绘制强制用同一字体，
+  避免两侧字体不一致导致换行错位
+- `TextNotificationContent` 在构造与 `setText` 时按本地化后的文本自动开关上述标志
+
+### 上游 4.21.63 同步
+
+只摘取功能改动，品牌、CI、MinGW 兼容层、`§` 编码修复全部保留。
+
+- `utils/render/PotionEffectIconTexture.java` 整文件替换：药水图标不再把精灵画进 18x18
+  帧缓冲再 `glReadPixels` 读回（1.21.11 + NVIDIA 驱动上会触发 `nvoglv64.dll` 访问越界崩溃），
+  改为直接记录图集纹理 id 与 UV。顺带消除每帧一次 GPU 同步读回
+- `module/combat/AimAssist.java` 新增「始终运行」（`alwaysRun`，默认关闭），
+  三个 submodule 同步接入：界面打开或失焦时仍可瞄准
+- `module/extension/ScriptModule.java` 新增 `onPostTick` 事件回调，脚本可在位移/旋转包
+  发出后攻击，避免攻击包排在位移包前；`docs/scripting.md` 已补说明
+- `native/loader_gui/controller_model.cpp`：「游戏启动时自动注入」默认值由开改为关
+- 五个语言包补入 `aimassist.always_run` 与 `aimassist.always_run.tooltip`
+
+**未跟随上游**：4.21.63 把落盘路径与资源名统一加了 `-v4.21` 后缀
+（`VapeNative.dll` → `Vape-v4.21Native.dll`、`VapeRecovery` → `Vape-v4.21Recovery`），
+并把显示名从 `Vape v4` 改为 `Vape 4.21`。本仓库保持原有的 `ZeckNative.dll` / `ZeckRecovery` /
+`Zeck v4`，避免旧版本注入产生的目录变成孤儿。
+
 ### 已知状态
 
-- **MinGW 构建路径尚未实际编译验证**，`compat/msvc_secure.h` 的语义按 MSVC 文档对齐但未跑通
+- **MinGW 构建路径为实验性**，未在真实注入中验证：`compat/msvc_secure.h` 的 34 处安全 CRT
+  替代实现只按 MSVC 文档对齐，`native_bridge.c` 的 VEH + setjmp 分支未跑通。
+  `native/build_mingw.sh` 与 README 已标注，发布构建只走 CMake + MSVC
 - GUI 加载器（GDI+ 自绘 + C++17）未纳入 MinGW 构建，仍走 MSVC + CMake
 - 本地服务与在线功能保留代码，但域名已随品牌替换，联网流程不可用
 - CI 产物未做代码签名（工作流内无证书）

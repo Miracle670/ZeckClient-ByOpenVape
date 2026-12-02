@@ -108,7 +108,7 @@ bash build_mingw.sh dll
 cmake -S native -B build/native -A x64 `
   -DZECK_JAVA_HOME="C:\Program Files\Java\jdk1.8.0_301" `
   -DZECK_PRODUCT_JAR="build\libs\<载荷>.jar" `
-  -DZECK_VERSION=4.21.62
+  -DZECK_VERSION=4.21.63
 cmake --build build/native --config Release
 ```
 

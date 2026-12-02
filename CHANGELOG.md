@@ -3,8 +3,9 @@
 本仓库自上游 4.21.62 代码库分叉而来，并完成了品牌化重构。上游（Vape 4.21 恢复工程）的
 4.21.x 条目不在本仓库继续维护；需要追溯请查阅上游仓库历史。
 
-版本号目前沿用 **4.21.62**（`build.gradle` 的 `version` 与 `gg.zeck.Zeck.VERSION`），
-尚未重新编号——改动它会同时影响产物名、配置档版本标记与本地服务上报的版本字段。
+产物版本号现为 **4.21.63**（`build.gradle` 的 `version`），只作用于产物命名
+（`Zeck-v4.21.63.exe`、`zeck-client-4.21.63-injection.jar`）、签名与 Release 标签。
+应用内显示名保持 `Zeck v4`，`gg.zeck.Zeck.VERSION` 与配置档版本标记维持 `4.21` 不变。
 
 ## Zeck 品牌化分支（基于上游 4.21.62）
 
@@ -19,7 +20,7 @@
 ### 品牌图重制
 
 - `textures/zecklogo.png`（178×53）：白色 `ZECK` 字标，字高 45、基线 49，与原图包围盒一致
-- `loader_gui/assets/logo.png`（111×22）：白色 `ZECK` + 绿色 `v4` 角标（沿用原版 v4 版本标识，与保留的 4.21.62 版本号一致）
+- `loader_gui/assets/logo.png`（111×22）：白色 `ZECK` + 绿色 `v4` 角标（沿用原版 v4 版本标识，与 4.21.63 的产物版本对应）
 - `assets/zeck-icon.png`（1024）：`#0A0A0A` 圆角底（半径 177）+ 白色 `Z` 标记
 - `native/zeck.ico`：16/24/32/48/64/128/256 七尺寸，≤128 用 32bpp BMP、256 用内嵌 PNG
 - 配色沿用原版：`#FFFFFF` / `#0A0A0A` / `#5EC19B`

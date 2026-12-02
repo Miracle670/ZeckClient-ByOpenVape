@@ -17,7 +17,7 @@ plugins {
 }
 
 group = 'gg.zeck'
-version = '4.21.62'
+version = '4.21.63'
 
 java {
     toolchain {
